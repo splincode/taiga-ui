@@ -152,6 +152,137 @@ test.describe('Dropdown', () => {
         await expect.soft(page).toHaveScreenshot('12-dropdown-hidden-host.png');
     });
 
+    for (const anchorPositioning of [true, false]) {
+        test.describe(`destroyed host (anchor positioning: ${anchorPositioning})`, () => {
+            test.beforeEach(async ({page}) => {
+                await tuiGoto(page, DemoRoute.Dropdown, {anchorPositioning});
+                await page.addStyleTag({
+                    content:
+                        'tui-dropdown.tui-leave { animation-duration: 60s !important; }',
+                });
+            });
+
+            for (const close of [false, true]) {
+                test(`removes a ${close ? 'closing' : 'visible'} dropdown with its host`, async ({
+                    page,
+                }) => {
+                    const example = new TuiDocumentationPagePO(page).getExample(
+                        '#destroyed-host',
+                    );
+                    const toggle = example.getByRole('button', {name: 'Toggle dropdown'});
+                    const dropdown = page.locator(TUI_DROPDOWN_LOCATORS.HOST);
+
+                    await toggle.click();
+                    await expect(dropdown).toBeVisible();
+
+                    if (close) {
+                        await toggle.click();
+                        await expect(dropdown).toHaveClass(/tui-leave/);
+                    }
+
+                    await example.getByRole('button', {name: 'Remove host'}).click();
+                    await expect(dropdown).toHaveCount(0);
+                });
+            }
+
+            test('removes all closing and reopened dropdowns with their host', async ({
+                page,
+            }) => {
+                const example = new TuiDocumentationPagePO(page).getExample(
+                    '#destroyed-host',
+                );
+                const toggle = example.getByRole('button', {name: 'Toggle dropdown'});
+                const dropdown = page.locator(TUI_DROPDOWN_LOCATORS.HOST);
+                const closing = page.locator(`${TUI_DROPDOWN_LOCATORS.HOST}.tui-leave`);
+
+                for (const count of [1, 2]) {
+                    await toggle.click();
+                    await expect(dropdown).toHaveCount(count);
+
+                    await toggle.click();
+                    await expect(closing).toHaveCount(count);
+                }
+
+                await toggle.click();
+                await expect(dropdown).toHaveCount(3);
+
+                await example.getByRole('button', {name: 'Remove host'}).click();
+                await expect(dropdown).toHaveCount(0);
+            });
+
+            test('removes a nested dropdown with its host', async ({page}) => {
+                const example = new TuiDocumentationPagePO(page).getExample(
+                    '#destroyed-host',
+                );
+                const dropdown = page.locator(TUI_DROPDOWN_LOCATORS.HOST);
+
+                await example.getByRole('button', {name: 'Toggle dropdown'}).click();
+                await dropdown
+                    .getByRole('button', {name: 'Toggle nested dropdown'})
+                    .click();
+                await expect(dropdown).toHaveCount(2);
+
+                await example.getByRole('button', {name: 'Remove host'}).click();
+                await expect(dropdown).toHaveCount(0);
+            });
+        });
+    }
+
+    for (const action of ['finish', 'cancel'] as const) {
+        test(`removes a closed dropdown on animation ${action}`, async ({page}) => {
+            await tuiGoto(page, DemoRoute.Dropdown);
+            await page.addStyleTag({
+                content: 'tui-dropdown.tui-leave { animation-duration: 60s !important; }',
+            });
+
+            const example = new TuiDocumentationPagePO(page).getExample(
+                '#destroyed-host',
+            );
+            const toggle = example.getByRole('button', {name: 'Toggle dropdown'});
+            const dropdown = page.locator(TUI_DROPDOWN_LOCATORS.HOST);
+
+            await toggle.click();
+            await expect(dropdown).toBeVisible();
+
+            await toggle.click();
+            await expect(dropdown).toHaveClass(/tui-leave/);
+
+            await dropdown.evaluate(
+                (el, action) =>
+                    el.getAnimations().forEach((animation) => animation[action]()),
+                action,
+            );
+            await expect(dropdown).toHaveCount(0);
+
+            await toggle.click();
+            await expect(dropdown).toBeVisible();
+
+            await example.getByRole('button', {name: 'Remove host'}).click();
+            await expect(dropdown).toHaveCount(0);
+        });
+    }
+
+    test('removes a dropdown without animations', async ({page}) => {
+        await tuiGoto(page, DemoRoute.Dropdown);
+        await page.addStyleTag({content: 'tui-dropdown { animation: none !important; }'});
+
+        const example = new TuiDocumentationPagePO(page).getExample('#destroyed-host');
+        const toggle = example.getByRole('button', {name: 'Toggle dropdown'});
+        const dropdown = page.locator(TUI_DROPDOWN_LOCATORS.HOST);
+
+        await toggle.click();
+        await expect(dropdown).toBeVisible();
+
+        await toggle.click();
+        await expect(dropdown).toHaveCount(0);
+
+        await toggle.click();
+        await expect(dropdown).toBeVisible();
+
+        await example.getByRole('button', {name: 'Remove host'}).click();
+        await expect(dropdown).toHaveCount(0);
+    });
+
     test('late init control binding', async ({page}) => {
         await tuiGoto(page, DemoRoute.DropdownOpen);
         const example = new TuiDocumentationPagePO(page).getExample('#complex-example');

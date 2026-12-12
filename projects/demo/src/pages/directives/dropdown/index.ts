@@ -28,6 +28,7 @@ export default class PageComponent {
         'Change detection',
         'Appearance',
         'Mobile',
+        'Destroyed host',
     ];
 
     protected open = false;
